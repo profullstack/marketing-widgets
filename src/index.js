@@ -3,26 +3,72 @@
  * every site we run, with each sale credited to the site that made it.
  *
  * Widgets:
- *   buy-a-day   the next free doors on holi.days holiday calendars
+ *   buy-a-day             the next free doors on holi.days holiday calendars
+ *   referral-leaderboard  a waitlist's top referrers (handles or masked emails)
+ *   referral-share        a new signup's standing, referral link and share links
  *
  * In Node (static site builds, server-rendered pages):
  *
- *   import { buyADayHtml, scriptTag } from '@profullstack/marketing-widgets'
+ *   import { buyADayHtml, referralLeaderboardHtml, scriptTag } from '@profullstack/marketing-widgets'
  *   const html = await buyADayHtml({ ref: 'mums.flower', keywords: ['mothers day'] })
+ *   const board = await referralLeaderboardHtml({ dn: 'comp.lang' })
  *
  * The HTML works without script; add scriptTag() (or the local copy, see
  * assetPath) and the browser refreshes it live.
  */
 import { fileURLToPath } from 'node:url';
-import { buyADayInner, cleanRef, DEFAULT_API, esc, fetchOffers, keywordList, WIDGET_CSS } from './core.js';
+import {
+  buyADayInner,
+  captureRef,
+  cleanCode,
+  cleanRef,
+  composeRef,
+  DEFAULT_API,
+  esc,
+  fetchLeaderboard,
+  fetchOffers,
+  keywordList,
+  leaderboardInner,
+  maskEmail,
+  readRef,
+  REF_COOKIE,
+  REFERRAL_CSS,
+  REFERRALS_API,
+  referralShareInner,
+  safeName,
+  shareLinks,
+  WIDGET_CSS,
+} from './core.js';
 
-export { buyADayInner, cleanRef, DEFAULT_API, fetchOffers, keywordList, WIDGET_CSS };
+export {
+  buyADayInner,
+  captureRef,
+  cleanCode,
+  cleanRef,
+  composeRef,
+  DEFAULT_API,
+  fetchLeaderboard,
+  fetchOffers,
+  keywordList,
+  leaderboardInner,
+  maskEmail,
+  readRef,
+  REF_COOKIE,
+  REFERRAL_CSS,
+  REFERRALS_API,
+  referralShareInner,
+  safeName,
+  shareLinks,
+  WIDGET_CSS,
+};
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 /** Every widget this package ships, for a picker or a CLI. */
 export const WIDGETS = [
   { name: 'buy-a-day', tag: 'pf-buy-a-day', sells: 'holi.days calendar doors', api: DEFAULT_API },
+  { name: 'referral-leaderboard', tag: 'pf-referral-leaderboard', sells: 'waitlist referrals: top referrers board', api: REFERRALS_API },
+  { name: 'referral-share', tag: 'pf-referral-share', sells: 'waitlist referrals: your link and share buttons', api: REFERRALS_API },
 ];
 
 /** The CDN script that defines every widget (pinned to this version by default). */
@@ -37,25 +83,51 @@ export const assetPath = {
 
 const attrs = (o) =>
   Object.entries(o)
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => ` ${k}="${esc(v)}"`)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false)
+    .map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${esc(v)}"`))
     .join('');
 
 /**
  * A complete <pf-buy-a-day> element: live offers baked in (so it shows with no
  * script and is readable by crawlers), plus its attributes so the browser
- * script refreshes it. With `offers` given, nothing is fetched.
+ * script refreshes it. With `offers` given, nothing is fetched. `referrerCookie`
+ * makes the browser credit the waitlist referrer who sent the visitor as well.
  */
-export async function buyADayHtml({ ref = '', keywords = [], limit = 3, heading, api = DEFAULT_API, offers = null, fetchImpl, styles = true } = {}) {
+export async function buyADayHtml({ ref = '', keywords = [], limit = 3, heading, api = DEFAULT_API, offers = null, fetchImpl, styles = true, referrerCookie = false } = {}) {
   const kw = keywordList(keywords);
   const list = offers ?? (await fetchOffers({ api, ref, keywords: kw, limit, fetchImpl }));
   const inner = buyADayInner(list, { heading, api, ref });
-  const el = `<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit, heading, api: api === DEFAULT_API ? '' : api })}>${inner}</pf-buy-a-day>`;
+  const el = `<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit, heading, api: api === DEFAULT_API ? '' : api, 'referrer-cookie': Boolean(referrerCookie) })}>${inner}</pf-buy-a-day>`;
   return styles && inner ? `<style id="pf-mw-css">${WIDGET_CSS}</style>${el}` : el;
 }
 
-/** The two-line embed for any page. */
-export function embedSnippet({ ref = '', keywords = [], limit = 3 } = {}) {
+/**
+ * A complete <pf-referral-leaderboard>: the top referrers baked in (works with
+ * no script), refreshed live by the browser script. With `entries` given,
+ * nothing is fetched. Names are handles or masked emails, never full addresses.
+ */
+export async function referralLeaderboardHtml({ dn, api = REFERRALS_API, limit = 10, heading, entries = null, fetchImpl, styles = true } = {}) {
+  if (!dn) throw new Error('referralLeaderboardHtml needs dn (the waitlist name)');
+  const list = entries ?? (await fetchLeaderboard({ api, dn, limit, fetchImpl }));
+  const inner = leaderboardInner(list, heading ? { heading } : undefined);
+  const el = `<pf-referral-leaderboard${attrs({ dn, limit: limit === 10 ? '' : limit, heading, api: api === REFERRALS_API ? '' : api })}>${inner}</pf-referral-leaderboard>`;
+  return styles ? `<style id="pf-mw-ref-css">${REFERRAL_CSS}</style>${el}` : el;
+}
+
+/**
+ * A <pf-referral-share>: empty and hidden until the waitlist form reports a
+ * signup, then it shows the new member's link and share buttons. Pass
+ * `referral` ({link, position, total, referrals}) to render it filled.
+ */
+export function referralShareHtml({ referral = null, bump, text } = {}) {
+  const r = referral ? { ...referral, ...(bump !== undefined ? { bump } : {}) } : null;
+  return `<pf-referral-share${attrs({ bump, text })}>${r ? referralShareInner(r, text ? { text } : undefined) : ''}</pf-referral-share>`;
+}
+
+/** The two-line embed for any page. `widget` picks which (default buy-a-day). */
+export function embedSnippet({ widget = 'buy-a-day', ref = '', keywords = [], limit, dn = '' } = {}) {
+  if (widget === 'referral-leaderboard') return `${scriptTag()}\n<pf-referral-leaderboard${attrs({ dn, limit: limit && limit !== 10 ? limit : '' })}></pf-referral-leaderboard>`;
+  if (widget === 'referral-share') return `${scriptTag()}\n<pf-referral-share></pf-referral-share>`;
   const kw = keywordList(keywords);
-  return `${scriptTag()}\n<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit: limit === 3 ? '' : limit })}></pf-buy-a-day>`;
+  return `${scriptTag()}\n<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit: !limit || limit === 3 ? '' : limit })}></pf-buy-a-day>`;
 }
