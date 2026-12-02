@@ -1,0 +1,20 @@
+{
+  "name": "@profullstack/marketing-widgets",
+  "version": "0.1.0",
+  "description": "Drop-in marketing widgets for every Profullstack and pit.world site. buy-a-day sells holi.days calendar doors and credits each sale to the site that made it.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/profullstack/marketing-widgets",
+  "repository": { "type": "git", "url": "git+https://github.com/profullstack/marketing-widgets.git" },
+  "exports": {
+    ".": "./src/index.js",
+    "./core": "./src/core.js",
+    "./widgets": "./src/widgets.js",
+    "./package.json": "./package.json"
+  },
+  "bin": { "marketing-widgets": "bin/marketing-widgets.js" },
+  "files": ["src", "bin", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["widget", "web-component", "marketing", "holi.days", "advent-calendar", "profullstack"]
+}
