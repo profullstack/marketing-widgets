@@ -6,6 +6,8 @@ site that made it.
 | widget | element | sells |
 | --- | --- | --- |
 | buy-a-day | `<pf-buy-a-day>` | a door (a day) on a [holi.days](https://holi.days.pit.world/calendars) holiday calendar |
+| referral-leaderboard | `<pf-referral-leaderboard>` | a waitlist's top referrers (handles or masked emails) |
+| referral-share | `<pf-referral-share>` | a new signup's place, referral link and share links |
 
 ## Any page: two lines
 
@@ -36,15 +38,56 @@ const page = `...${widget}...${scriptTag()}`
 `assetPath.widgets` / `assetPath.core` are the browser files to copy next to a static site.
 The styles inherit the page's font and colors, so the widget takes on any look.
 
+## Referrals: leaderboard and share panel
+
+For waitlists on the house waitlist API (moshcoding.com, used by `@profullstack/waitlist`).
+Every signup gets a link like `https://<site>/?ref=<code>`; a friend who joins through it
+and confirms their email moves the referrer up the list.
+
+```html
+<script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/marketing-widgets/src/widgets.js"></script>
+<pf-referral-share bump="3"></pf-referral-share>
+<pf-referral-leaderboard dn="comp.lang" limit="10"></pf-referral-leaderboard>
+```
+
+- `<pf-referral-leaderboard dn api limit heading>` reads
+  `GET https://moshcoding.com/api/waitlist/referrals/leaderboard?dn=<list>&limit=10`
+  (`{dn, updatedAt, entries: [{rank, name, handle, referrals}]}`). Names are a handle the
+  person chose or a masked email (`a***@d***.com`); the widget masks anything that still
+  looks like an address.
+- `<pf-referral-share>` stays hidden until the waitlist form fires `waitlist:joined` with
+  the API's `referral` (`{code, link, position, total, referrals, bump}`), then shows
+  "You are #X of Y, N people referred.", the link with a copy button and plain share links
+  (X, Bluesky, LinkedIn, email: no tracking scripts). It also records `?ref=<code>` in a
+  30-day first-party, first-touch cookie `wl_ref`.
+- `<pf-buy-a-day referrer-cookie>` credits a door sold to a referred visitor to both the
+  site and the referrer: its holi.days `ref` becomes `<code>.<site>`.
+
+Server-rendered (works with no script):
+
+```js
+import { referralLeaderboardHtml, referralShareHtml } from '@profullstack/marketing-widgets'
+
+const board = await referralLeaderboardHtml({ dn: 'comp.lang', limit: 10 })
+const share = referralShareHtml({ bump: 3 }) // empty until a signup
+```
+
+Also exported: `fetchLeaderboard`, `leaderboardInner`, `referralShareInner`, `shareLinks`,
+`maskEmail`, `captureRef`, `readRef`, `composeRef`, `REFERRAL_CSS`. Nothing here records
+commissions or payouts.
+
 ## CLI
 
 ```sh
 npx @profullstack/marketing-widgets list
 npx @profullstack/marketing-widgets snippet --ref yoursite.com --keywords halloween
+npx @profullstack/marketing-widgets snippet --widget referral-leaderboard --dn comp.lang
 npx @profullstack/marketing-widgets offers --ref yoursite.com
 npx @profullstack/marketing-widgets html --ref yoursite.com
+npx @profullstack/marketing-widgets leaderboard --dn comp.lang [--json|--html]
 ```
 
-Used by `@profullstack/waitlist` (plugin `buyaday`, on by default) on every pit.world waitlist site.
+Used by `@profullstack/waitlist` (plugins `buyaday` and `affiliate`, on by default) on every
+pit.world waitlist site.
 
 MIT, Profullstack.
