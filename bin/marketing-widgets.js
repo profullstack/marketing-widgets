@@ -7,8 +7,9 @@
  *   marketing-widgets html [--ref site] [--keywords a,b]  baked buy-a-day HTML (live offers inside)
  *   marketing-widgets offers [--ref site] [--keywords a,b] [--json]       what it would sell now
  *   marketing-widgets leaderboard --dn <list> [--limit 10] [--json|--html] top referrers on a waitlist
+ *   marketing-widgets builds --dn <list> [--json|--html]                  community builds of a waitlist name
  */
-import { buyADayHtml, embedSnippet, fetchLeaderboard, fetchOffers, referralLeaderboardHtml, VERSION, WIDGETS } from '../src/index.js';
+import { buildsHtml, buyADayHtml, embedSnippet, fetchBuilds, fetchLeaderboard, fetchOffers, referralLeaderboardHtml, VERSION, WIDGETS } from '../src/index.js';
 
 const args = process.argv.slice(2);
 const flag = (k) => {
@@ -21,10 +22,11 @@ if (!opts.api) delete opts.api;
 const HELP = `marketing-widgets ${VERSION}
 
   marketing-widgets list
-  marketing-widgets snippet [--widget buy-a-day|referral-leaderboard|referral-share] [--ref yoursite.com] [--keywords a,b] [--dn list]
+  marketing-widgets snippet [--widget buy-a-day|referral-leaderboard|referral-share|builds] [--ref yoursite.com] [--keywords a,b] [--dn list]
   marketing-widgets html    [--ref yoursite.com] [--keywords a,b]
   marketing-widgets offers  [--ref yoursite.com] [--keywords a,b] [--json]
   marketing-widgets leaderboard --dn comp.lang [--limit 10] [--json|--html]
+  marketing-widgets builds --dn comp.lang [--json|--html]
 `;
 
 switch (args[0]) {
@@ -60,6 +62,25 @@ switch (args[0]) {
     if (args.includes('--json')) console.log(JSON.stringify(entries, null, 2));
     else if (!entries.length) console.log(`No referrals on ${dn} yet.`);
     else for (const e of entries) console.log(`#${e.rank}  ${e.name}  ${e.referrals}`);
+    break;
+  }
+  case 'builds': {
+    const dn = flag('dn');
+    if (!dn) {
+      console.error('builds needs --dn <waitlist name>');
+      process.exitCode = 2;
+      break;
+    }
+    const q = { dn, ...(opts.api ? { api: opts.api } : {}) };
+    if (args.includes('--html')) {
+      console.log(await buildsHtml(q));
+      break;
+    }
+    const { builds, failed } = await fetchBuilds(q);
+    if (args.includes('--json')) console.log(JSON.stringify(builds, null, 2));
+    else if (failed) console.log(`Could not read the builds of ${dn}.`);
+    else if (!builds.length) console.log(`No builds of ${dn} yet.`);
+    else for (const b of builds) console.log(`${String(b.votes).padStart(3)}  ${b.title}  by ${b.author}  ${b.previewUrl}`);
     break;
   }
   case undefined:
