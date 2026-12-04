@@ -14,6 +14,9 @@
  *   api              another holi.days server
  *   referrer-cookie  also credit the waitlist referrer who sent this visitor
  *                    (?ref=<code> or the wl_ref cookie): ref becomes <code>.<site>
+ *   discount-pct     state the referral discount ("10% off a paid door with a
+ *   commission-pct   referral link.") and what referrers earn. Whole numbers.
+ *                    Without them the widget says nothing about money.
  *
  * If the element already holds HTML (baked at build time by buyADayHtml), it
  * shows that at once and replaces it with live offers, so taken doors drop off.
@@ -26,7 +29,9 @@
  * waitlist's `waitlist:joined` event and shows the new member's standing, link,
  * copy button and plain share links. Set `link` (and position, total, referrals,
  * bump) to render it straight away. It also records ?ref=<code> as a 30-day
- * first-touch cookie.
+ * first-touch cookie. With `commission-pct` / `discount-pct` it states the paid
+ * referral terms ("Earn 20% of what people you refer pay. They get 10% off.");
+ * without them it says nothing about money.
  */
 import {
   buyADayInner,
@@ -65,7 +70,7 @@ export class BuyADay extends HTMLElement {
     if (this.hasAttribute('referrer-cookie')) ref = composeRef(ref, readRef({ href: location.href, cookie: document.cookie }));
     const offers = await fetchOffers({ api, ref, keywords: this.getAttribute('keywords') || '', limit: Number(this.getAttribute('limit')) || 3 });
     if (!offers.length) return;
-    this.innerHTML = buyADayInner(offers, { api, ref, heading: this.getAttribute('heading') || undefined });
+    this.innerHTML = buyADayInner(offers, { api, ref, heading: this.getAttribute('heading') || undefined, commissionPct: this.getAttribute('commission-pct'), discountPct: this.getAttribute('discount-pct') });
   }
 }
 
@@ -116,7 +121,11 @@ export class ReferralShare extends HTMLElement {
   }
 
   show(referral) {
-    const html = referralShareInner(referral, this.getAttribute('text') ? { text: this.getAttribute('text') } : undefined);
+    const html = referralShareInner(referral, {
+      ...(this.getAttribute('text') ? { text: this.getAttribute('text') } : {}),
+      commissionPct: this.getAttribute('commission-pct'),
+      discountPct: this.getAttribute('discount-pct'),
+    });
     if (html) this.innerHTML = html;
   }
 }

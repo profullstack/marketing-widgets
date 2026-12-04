@@ -21,6 +21,7 @@ import {
   buyADayInner,
   captureRef,
   cleanCode,
+  cleanPct,
   cleanRef,
   composeRef,
   DEFAULT_API,
@@ -35,6 +36,7 @@ import {
   REFERRAL_CSS,
   REFERRALS_API,
   referralShareInner,
+  referralTermsText,
   safeName,
   shareLinks,
   WIDGET_CSS,
@@ -44,6 +46,7 @@ export {
   buyADayInner,
   captureRef,
   cleanCode,
+  cleanPct,
   cleanRef,
   composeRef,
   DEFAULT_API,
@@ -57,12 +60,13 @@ export {
   REFERRAL_CSS,
   REFERRALS_API,
   referralShareInner,
+  referralTermsText,
   safeName,
   shareLinks,
   WIDGET_CSS,
 };
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 /** Every widget this package ships, for a picker or a CLI. */
 export const WIDGETS = [
@@ -92,12 +96,15 @@ const attrs = (o) =>
  * script and is readable by crawlers), plus its attributes so the browser
  * script refreshes it. With `offers` given, nothing is fetched. `referrerCookie`
  * makes the browser credit the waitlist referrer who sent the visitor as well.
+ * `discountPct` / `commissionPct` (whole numbers) state the paid referral terms
+ * in the offer; leave them out and nothing about money is rendered.
  */
-export async function buyADayHtml({ ref = '', keywords = [], limit = 3, heading, api = DEFAULT_API, offers = null, fetchImpl, styles = true, referrerCookie = false } = {}) {
+export async function buyADayHtml({ ref = '', keywords = [], limit = 3, heading, api = DEFAULT_API, offers = null, fetchImpl, styles = true, referrerCookie = false, commissionPct, discountPct } = {}) {
   const kw = keywordList(keywords);
   const list = offers ?? (await fetchOffers({ api, ref, keywords: kw, limit, fetchImpl }));
-  const inner = buyADayInner(list, { heading, api, ref });
-  const el = `<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit, heading, api: api === DEFAULT_API ? '' : api, 'referrer-cookie': Boolean(referrerCookie) })}>${inner}</pf-buy-a-day>`;
+  const terms = { commissionPct: cleanPct(commissionPct), discountPct: cleanPct(discountPct) };
+  const inner = buyADayInner(list, { heading, api, ref, ...terms });
+  const el = `<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit, heading, api: api === DEFAULT_API ? '' : api, 'referrer-cookie': Boolean(referrerCookie), 'commission-pct': terms.commissionPct || '', 'discount-pct': terms.discountPct || '' })}>${inner}</pf-buy-a-day>`;
   return styles && inner ? `<style id="pf-mw-css">${WIDGET_CSS}</style>${el}` : el;
 }
 
@@ -118,10 +125,13 @@ export async function referralLeaderboardHtml({ dn, api = REFERRALS_API, limit =
  * A <pf-referral-share>: empty and hidden until the waitlist form reports a
  * signup, then it shows the new member's link and share buttons. Pass
  * `referral` ({link, position, total, referrals}) to render it filled.
+ * `commissionPct` / `discountPct` (whole numbers) make the panel state the paid
+ * referral terms; leave them out and nothing about money is rendered.
  */
-export function referralShareHtml({ referral = null, bump, text } = {}) {
+export function referralShareHtml({ referral = null, bump, text, commissionPct, discountPct } = {}) {
   const r = referral ? { ...referral, ...(bump !== undefined ? { bump } : {}) } : null;
-  return `<pf-referral-share${attrs({ bump, text })}>${r ? referralShareInner(r, text ? { text } : undefined) : ''}</pf-referral-share>`;
+  const terms = { commissionPct: cleanPct(commissionPct), discountPct: cleanPct(discountPct) };
+  return `<pf-referral-share${attrs({ bump, text, 'commission-pct': terms.commissionPct || '', 'discount-pct': terms.discountPct || '' })}>${r ? referralShareInner(r, { ...(text ? { text } : {}), ...terms }) : ''}</pf-referral-share>`;
 }
 
 /** The two-line embed for any page. `widget` picks which (default buy-a-day). */
