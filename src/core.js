@@ -50,8 +50,40 @@ export async function fetchOffers({ api = DEFAULT_API, ref = '', keywords = [], 
   }
 }
 
-/** The buy-a-day widget's inner HTML for a list of offers ('' when there are none). */
-export function buyADayInner(offers, { heading = 'Put your product behind a door', api = DEFAULT_API, ref = '' } = {}) {
+/**
+ * A referral programme percentage as given in an attribute or option: a whole
+ * number from 1 to 100, else 0. 0 means "say nothing about money".
+ */
+export function cleanPct(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return 0;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 100 ? n : 0;
+}
+
+/**
+ * The paid referral terms in words, from the percentages the page was given
+ * (holi.days GET /api/v1/referral-terms has the real ones). '' when neither is
+ * set, so a page that passes no numbers says nothing about money.
+ *   share  for the person holding a referral link
+ *   offer  for a visitor looking at doors to buy
+ */
+export function referralTermsText({ commissionPct, discountPct } = {}, audience = 'share') {
+  const c = cleanPct(commissionPct);
+  const d = cleanPct(discountPct);
+  if (audience === 'offer') return [d ? `${d}% off a paid door with a referral link.` : '', c ? `Referrers earn ${c}% of what the buyer pays.` : ''].filter(Boolean).join(' ');
+  return [c ? `Earn ${c}% of what people you refer pay.` : '', d ? (c ? `They get ${d}% off.` : `People you refer get ${d}% off.`) : ''].filter(Boolean).join(' ');
+}
+
+const termsLine = (terms, audience) => {
+  const t = referralTermsText(terms, audience);
+  return t ? `<p class="pf-mw-terms">${esc(t)}</p>` : '';
+};
+
+/**
+ * The buy-a-day widget's inner HTML for a list of offers ('' when there are none).
+ * With `discountPct` / `commissionPct` it adds one line stating the referral terms.
+ */
+export function buyADayInner(offers, { heading = 'Put your product behind a door', api = DEFAULT_API, ref = '', commissionPct, discountPct } = {}) {
   if (!offers?.length) return '';
   const r = cleanRef(ref);
   const all = `${String(api).replace(/\/$/, '')}/book${r ? `?ref=${encodeURIComponent(r)}` : ''}`;
@@ -67,6 +99,7 @@ export function buyADayInner(offers, { heading = 'Put your product behind a door
   return (
     `<p class="pf-mw-heading"><strong>${esc(heading)}</strong></p>` +
     `<p class="pf-mw-sub">Buy a day on a holiday calendar: your product opens behind that door for every visitor and subscriber.</p>` +
+    termsLine({ commissionPct, discountPct }, 'offer') +
     `<ul class="pf-mw-list" role="list">${items}</ul>` +
     `<p class="pf-mw-more"><a href="${esc(all)}" rel="noopener">See every calendar on holi.days</a></p>`
   );
@@ -78,6 +111,7 @@ export const WIDGET_CSS = [
   'pf-buy-a-day:empty{display:none}',
   'pf-buy-a-day .pf-mw-heading{margin:0 0 .2em}',
   'pf-buy-a-day .pf-mw-sub{margin:0 0 .7em;opacity:.75;font-size:.92em}',
+  'pf-buy-a-day .pf-mw-terms{margin:0 0 .7em;font-size:.92em}',
   'pf-buy-a-day .pf-mw-list{list-style:none;margin:0;padding:0;display:grid;gap:.4em}',
   'pf-buy-a-day .pf-mw-link{display:flex;align-items:center;gap:.6em;padding:.5em .6em;border-radius:.6em;text-decoration:none;color:inherit;border:1px solid color-mix(in srgb,currentColor 12%,transparent)}',
   'pf-buy-a-day .pf-mw-link:hover,pf-buy-a-day .pf-mw-link:focus-visible{border-color:currentColor}',
@@ -197,9 +231,10 @@ export function leaderboardInner(entries, { heading = 'Top referrers', empty = '
 /**
  * The share panel after a signup: standing, the link with a copy button, plain
  * share links. `r` is the waitlist API's `referral` ({code, link, position, total,
- * referrals, bump}). '' without a link.
+ * referrals, bump}). '' without a link. With `commissionPct` / `discountPct` it
+ * adds one line stating the paid referral terms; without them, nothing about money.
  */
-export function referralShareInner(r, { text = 'I just joined this waitlist. Join with my link:' } = {}) {
+export function referralShareInner(r, { text = 'I just joined this waitlist. Join with my link:', commissionPct, discountPct } = {}) {
   if (!r || !r.link) return '';
   const n = Number(r.referrals) || 0;
   const standing = r.position ? `You are #${esc(r.position)}${r.total ? ` of ${esc(r.total)}` : ''}, ${plural(n, 'person', 'people')} referred.` : '';
@@ -207,6 +242,7 @@ export function referralShareInner(r, { text = 'I just joined this waitlist. Joi
   return (
     (standing ? `<p class="pf-mw-heading"><strong>${standing}</strong></p>` : '') +
     `<p class="pf-mw-sub">Share your link. ${bump > 0 ? `Each friend who joins and confirms moves you up ${plural(bump, 'place', 'places')}.` : 'Friends who join and confirm put you on the leaderboard.'}</p>` +
+    termsLine({ commissionPct, discountPct }, 'share') +
     `<p class="pf-mw-copy"><input class="pf-mw-input" readonly value="${esc(r.link)}" aria-label="Your referral link"> <button type="button" class="pf-mw-btn" data-copy="${esc(r.link)}">Copy</button></p>` +
     `<ul class="pf-mw-share" role="list">${shareLinks(r.link, text).map((s) => `<li><a href="${esc(s.href)}" rel="noopener" target="_blank">${esc(s.name)}</a></li>`).join('')}</ul>`
   );
@@ -218,6 +254,7 @@ export const REFERRAL_CSS = [
   'pf-referral-share:empty{display:none}',
   'pf-referral-leaderboard .pf-mw-heading,pf-referral-share .pf-mw-heading{margin:0 0 .2em}',
   'pf-referral-leaderboard .pf-mw-sub,pf-referral-share .pf-mw-sub{margin:0 0 .7em;opacity:.75;font-size:.92em}',
+  'pf-referral-share .pf-mw-terms{margin:0 0 .7em;font-size:.92em}',
   'pf-referral-leaderboard .pf-mw-board{list-style:none;margin:0;padding:0;display:grid;gap:.3em}',
   'pf-referral-leaderboard .pf-mw-row{display:flex;gap:.6em;align-items:baseline}',
   'pf-referral-leaderboard .pf-mw-rank{opacity:.7;min-width:2.5em}',

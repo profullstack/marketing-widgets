@@ -20,7 +20,8 @@ It lists the next free doors (calendars matching `keywords` first) and links eac
 booking page with `?ref=<this site>`. holi.days keeps that ref for 30 days and stores it on the
 booking and the CoinPay payment, so every sale shows which site sold it.
 
-Attributes: `ref` (default: the page's host), `keywords`, `limit` (3), `heading`, `api`.
+Attributes: `ref` (default: the page's host), `keywords`, `limit` (3), `heading`, `api`,
+`referrer-cookie`, `discount-pct`, `commission-pct`.
 
 ## Static and server-rendered sites
 
@@ -63,6 +64,26 @@ and confirms their email moves the referrer up the list.
 - `<pf-buy-a-day referrer-cookie>` credits a door sold to a referred visitor to both the
   site and the referrer: its holi.days `ref` becomes `<code>.<site>`.
 
+### Stating the paid referral terms
+
+holi.days pays a commission on paid doors bought through a personal referral link and gives the
+buyer a discount (its `GET /api/v1/referral-terms` has the numbers in force). The widgets state
+those terms only when you give them the numbers:
+
+```html
+<pf-referral-share bump="3" commission-pct="20" discount-pct="10"></pf-referral-share>
+<pf-buy-a-day referrer-cookie discount-pct="10"></pf-buy-a-day>
+```
+
+- Share panel: "Earn 20% of what people you refer pay. They get 10% off."
+- Offer: "10% off a paid door with a referral link." With `commission-pct` as well: "Referrers
+  earn 20% of what the buyer pays."
+
+The numbers always come from the attributes (or the `commissionPct` / `discountPct` options of
+`referralShareHtml`, `referralShareInner`, `buyADayHtml` and `buyADayInner`). A value that is
+not a whole number from 1 to 100 counts as absent. With neither given, nothing about money is
+rendered, so a page that does not pass them looks as it did before 0.3.0.
+
 Server-rendered (works with no script):
 
 ```js
@@ -70,11 +91,13 @@ import { referralLeaderboardHtml, referralShareHtml } from '@profullstack/market
 
 const board = await referralLeaderboardHtml({ dn: 'comp.lang', limit: 10 })
 const share = referralShareHtml({ bump: 3 }) // empty until a signup
+const paid = referralShareHtml({ bump: 3, commissionPct: 20, discountPct: 10 }) // states the terms
 ```
 
 Also exported: `fetchLeaderboard`, `leaderboardInner`, `referralShareInner`, `shareLinks`,
-`maskEmail`, `captureRef`, `readRef`, `composeRef`, `REFERRAL_CSS`. Nothing here records
-commissions or payouts.
+`maskEmail`, `captureRef`, `readRef`, `composeRef`, `cleanPct`, `referralTermsText`,
+`REFERRAL_CSS`. Nothing here records commissions or payouts: the widgets state the terms, and
+holi.days keeps the ledger and applies the discount.
 
 ## CLI
 

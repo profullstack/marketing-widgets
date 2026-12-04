@@ -1,6 +1,6 @@
 {
   "name": "@profullstack/marketing-widgets",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Drop-in marketing widgets for every Profullstack and pit.world site. buy-a-day sells holi.days calendar doors credited to the site (and the referrer) that made the sale; referral-leaderboard and referral-share run waitlist referral programs.",
   "type": "module",
   "license": "MIT",
