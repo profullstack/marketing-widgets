@@ -109,6 +109,6 @@ test('in the browser the elements read commission-pct and discount-pct', async (
   }
 });
 
-test('version is 0.3.0', () => {
-  assert.equal(VERSION, '0.3.0');
+test('version is 0.4.0', () => {
+  assert.equal(VERSION, '0.4.0');
 });

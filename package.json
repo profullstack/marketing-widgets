@@ -1,7 +1,7 @@
 {
   "name": "@profullstack/marketing-widgets",
-  "version": "0.3.0",
-  "description": "Drop-in marketing widgets for every Profullstack and pit.world site. buy-a-day sells holi.days calendar doors credited to the site (and the referrer) that made the sale; referral-leaderboard and referral-share run waitlist referral programs.",
+  "version": "0.4.0",
+  "description": "Drop-in marketing widgets for every Profullstack and pit.world site. buy-a-day sells holi.days calendar doors credited to the site (and the referrer) that made the sale; referral-leaderboard and referral-share run waitlist referral programs; builds lists community builds of a waitlist name with votes.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/profullstack/marketing-widgets",
@@ -16,5 +16,5 @@
   "files": ["src", "bin", "README.md", "LICENSE"],
   "engines": { "node": ">=20" },
   "scripts": { "test": "node --test" },
-  "keywords": ["widget", "web-component", "marketing", "holi.days", "advent-calendar", "referral", "affiliate", "leaderboard", "waitlist", "profullstack"]
+  "keywords": ["widget", "web-component", "marketing", "holi.days", "advent-calendar", "referral", "affiliate", "leaderboard", "waitlist", "community-builds", "profullstack"]
 }

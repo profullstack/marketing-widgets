@@ -105,7 +105,7 @@ test('buy-a-day can credit the waitlist referrer too', async () => {
 });
 
 test('snippets and the widget list include the referral widgets', () => {
-  assert.deepEqual(WIDGETS.map((w) => w.tag), ['pf-buy-a-day', 'pf-referral-leaderboard', 'pf-referral-share']);
+  assert.deepEqual(WIDGETS.map((w) => w.tag), ['pf-buy-a-day', 'pf-referral-leaderboard', 'pf-referral-share', 'pf-builds']);
   const s = embedSnippet({ widget: 'referral-leaderboard', dn: 'comp.lang' });
   assert.equal(s.split('\n').length, 2);
   assert.match(s, /<pf-referral-leaderboard dn="comp.lang"><\/pf-referral-leaderboard>$/);

@@ -8,6 +8,7 @@ site that made it.
 | buy-a-day | `<pf-buy-a-day>` | a door (a day) on a [holi.days](https://holi.days.pit.world/calendars) holiday calendar |
 | referral-leaderboard | `<pf-referral-leaderboard>` | a waitlist's top referrers (handles or masked emails) |
 | referral-share | `<pf-referral-share>` | a new signup's place, referral link and share links |
+| builds | `<pf-builds>` | community builds of a waitlist name: previews, votes, start a build |
 
 ## Any page: two lines
 
@@ -99,6 +100,54 @@ Also exported: `fetchLeaderboard`, `leaderboardInner`, `referralShareInner`, `sh
 `REFERRAL_CSS`. Nothing here records commissions or payouts: the widgets state the terms, and
 holi.days keeps the ledger and applies the discount.
 
+## Community builds (0.4)
+
+For waitlists on the house waitlist API (moshcoding.com). Anyone may build the site behind a
+waitlist name: they publish a static site on c0mpute under their own account, submit it, and
+confirmed waitlist members vote. The owner approves builds and picks the winner.
+
+```html
+<script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/marketing-widgets/src/widgets.js"></script>
+<pf-builds dn="comp.lang"></pf-builds>
+```
+
+- `<pf-builds dn api>` reads `GET https://moshcoding.com/api/builds?dn=<list>`
+  (`{builds: [{id, title, author, summary, previewUrl, votes, verifiedSeq, changed, winner}]}`).
+  `dn` defaults to the page's host without `.pit.world`.
+- Each card has the title, author, summary, vote count, a Preview link, a Vote button and a
+  Report button. The Preview link opens the contributor's own site at
+  `https://gateway.c0mpute.com/s/<site_id>/` in a new tab with
+  `rel="noopener noreferrer nofollow ugc"` and is labelled as a community preview that is not
+  our site. Nothing is framed and nothing of a build loads on the page. A preview URL that is
+  not a c0mpute gateway site is not linked.
+- Voting needs a confirmed waitlist member. The "email confirmed" page and the signed status
+  page (both reached from the confirmation email) link back to the site with
+  `#pf-member=<credential>`. The widget keeps it in `localStorage` (`pf-builds-member:<dn>`),
+  takes it out of the address bar, and sends it as `Authorization: Bearer` when voting. One
+  vote per member per list; voting for another build moves it, clicking "Voted" takes it back.
+- "Start a build": sign in (a popup on the API host posts a builds token to this page; the
+  widget accepts it only from the API's origin and only for this list), give a title, then the
+  widget shows your claim and the exact commands, takes the site id c0mpute printed, verifies
+  it and says "waiting for approval".
+
+```sh
+mkdir -p site/.well-known && echo "<your claim>" > site/.well-known/pit-build.txt
+c0mpute hosting publish ./site --name comp-lang
+```
+
+Server-rendered (works with no script, refreshed live when the script is on the page):
+
+```js
+import { buildsHtml } from '@profullstack/marketing-widgets'
+
+const builds = await buildsHtml({ dn: 'comp.lang' })
+```
+
+Also exported: `fetchBuilds`, `buildsInner`, `buildsListInner`, `buildsStartInner`,
+`buildCommands`, `siteNameFor`, `startBuild`, `verifyBuild`, `voteBuild`, `reportBuild`,
+`cleanSiteId`, `cleanMember`, `readMemberFragment`, `buildsAuthUrl`, `C0MPUTE_INSTALL`,
+`BUILDS_API`, `BUILDS_CSS`.
+
 ## CLI
 
 ```sh
@@ -108,9 +157,10 @@ npx @profullstack/marketing-widgets snippet --widget referral-leaderboard --dn c
 npx @profullstack/marketing-widgets offers --ref yoursite.com
 npx @profullstack/marketing-widgets html --ref yoursite.com
 npx @profullstack/marketing-widgets leaderboard --dn comp.lang [--json|--html]
+npx @profullstack/marketing-widgets builds --dn comp.lang [--json|--html]
 ```
 
-Used by `@profullstack/waitlist` (plugins `buyaday` and `affiliate`, on by default) on every
+Used by `@profullstack/waitlist` (plugins `buyaday`, `affiliate` and `builds`, on by default) on every
 pit.world waitlist site.
 
 MIT, Profullstack.

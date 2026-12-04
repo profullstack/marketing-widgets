@@ -6,6 +6,7 @@
  *   buy-a-day             the next free doors on holi.days holiday calendars
  *   referral-leaderboard  a waitlist's top referrers (handles or masked emails)
  *   referral-share        a new signup's standing, referral link and share links
+ *   builds                community builds of a waitlist name: previews, votes, start a build
  *
  * In Node (static site builds, server-rendered pages):
  *
@@ -18,6 +19,24 @@
  */
 import { fileURLToPath } from 'node:url';
 import {
+  BUILDS_API,
+  BUILDS_CSS,
+  buildCommands,
+  buildsAuthUrl,
+  buildsInner,
+  buildsListInner,
+  buildsStartInner,
+  C0MPUTE_INSTALL,
+  cleanMember,
+  cleanSiteId,
+  fetchBuilds,
+  listFromHost,
+  readMemberFragment,
+  reportBuild,
+  siteNameFor,
+  startBuild,
+  verifyBuild,
+  voteBuild,
   buyADayInner,
   captureRef,
   cleanCode,
@@ -43,6 +62,24 @@ import {
 } from './core.js';
 
 export {
+  BUILDS_API,
+  BUILDS_CSS,
+  buildCommands,
+  buildsAuthUrl,
+  buildsInner,
+  buildsListInner,
+  buildsStartInner,
+  C0MPUTE_INSTALL,
+  cleanMember,
+  cleanSiteId,
+  fetchBuilds,
+  listFromHost,
+  readMemberFragment,
+  reportBuild,
+  siteNameFor,
+  startBuild,
+  verifyBuild,
+  voteBuild,
   buyADayInner,
   captureRef,
   cleanCode,
@@ -66,13 +103,14 @@ export {
   WIDGET_CSS,
 };
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 /** Every widget this package ships, for a picker or a CLI. */
 export const WIDGETS = [
   { name: 'buy-a-day', tag: 'pf-buy-a-day', sells: 'holi.days calendar doors', api: DEFAULT_API },
   { name: 'referral-leaderboard', tag: 'pf-referral-leaderboard', sells: 'waitlist referrals: top referrers board', api: REFERRALS_API },
   { name: 'referral-share', tag: 'pf-referral-share', sells: 'waitlist referrals: your link and share buttons', api: REFERRALS_API },
+  { name: 'builds', tag: 'pf-builds', sells: 'community builds of a waitlist name: previews, votes, start a build', api: BUILDS_API },
 ];
 
 /** The CDN script that defines every widget (pinned to this version by default). */
@@ -134,10 +172,25 @@ export function referralShareHtml({ referral = null, bump, text, commissionPct, 
   return `<pf-referral-share${attrs({ bump, text, 'commission-pct': terms.commissionPct || '', 'discount-pct': terms.discountPct || '' })}>${r ? referralShareInner(r, { ...(text ? { text } : {}), ...terms }) : ''}</pf-referral-share>`;
 }
 
+/**
+ * A complete <pf-builds>: the current community builds of a waitlist name baked
+ * in (works with no script, readable by crawlers), refreshed live by the
+ * browser script, which also runs voting and the "Start a build" flow. With
+ * `builds` given, nothing is fetched. Previews are plain links that open the
+ * contributor's own c0mpute site in a new tab; nothing is framed.
+ */
+export async function buildsHtml({ dn, api = BUILDS_API, builds = null, fetchImpl, styles = true } = {}) {
+  if (!dn) throw new Error('buildsHtml needs dn (the waitlist name)');
+  const list = builds ?? (await fetchBuilds({ api, dn, fetchImpl })).builds;
+  const el = `<pf-builds${attrs({ dn, api: api === BUILDS_API ? '' : api })}>${buildsInner(list, { dn })}</pf-builds>`;
+  return styles ? `<style id="pf-mw-builds-css">${BUILDS_CSS}</style>${el}` : el;
+}
+
 /** The two-line embed for any page. `widget` picks which (default buy-a-day). */
 export function embedSnippet({ widget = 'buy-a-day', ref = '', keywords = [], limit, dn = '' } = {}) {
   if (widget === 'referral-leaderboard') return `${scriptTag()}\n<pf-referral-leaderboard${attrs({ dn, limit: limit && limit !== 10 ? limit : '' })}></pf-referral-leaderboard>`;
   if (widget === 'referral-share') return `${scriptTag()}\n<pf-referral-share></pf-referral-share>`;
+  if (widget === 'builds') return `${scriptTag()}\n<pf-builds${attrs({ dn })}></pf-builds>`;
   const kw = keywordList(keywords);
   return `${scriptTag()}\n<pf-buy-a-day${attrs({ ref: cleanRef(ref), keywords: kw.join(','), limit: !limit || limit === 3 ? '' : limit })}></pf-buy-a-day>`;
 }
